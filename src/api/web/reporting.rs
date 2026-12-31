@@ -246,6 +246,14 @@ impl Watch {
             Ok(500..=599) | Err(_) => send()?,
             response => response,
         };
+        let result = match &response {
+            Ok(200..=299) => "accepted",
+            Ok(401 | 403) => "refused",
+            Ok(_) => "http_error",
+            Err(_) => "network_error",
+        };
+        let action = if base == self.playback { "playback" } else { "watchtime" };
+        crate::api::history::diagnostics::event(self.account.source(), action, result, None);
         match response {
             Ok(200..=299) => Ok(()),
             Ok(status) => Err(anyhow!("HTTP {status}")),
@@ -425,6 +433,7 @@ fn begin(start: &mut Start) -> Option<Watch> {
         Ok(watch) => Some(watch),
         // The error can contain details from an authenticated request.
         Err(_) => {
+            crate::api::history::diagnostics::event(start.account.source(), "report_start", "failed", None);
             eprintln!("streamtube: could not start YouTube watch reporting");
             None
         }

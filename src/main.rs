@@ -124,6 +124,11 @@ fn main() {
         return;
     }
     store::init();
+    api::history::diagnostics::event("app", "start", "fork", None);
+    if std::env::var("STREAMTUBE_ENABLE_HISTORY_FALLBACK").as_deref() == Ok("1") {
+        let active = api::history::HistoryFallback::current().is_some_and(|pair| pair.set_enabled(true));
+        api::history::diagnostics::event("app", "history_permission", if active { "enabled" } else { "unavailable" }, None);
+    }
     api::web::sweep_cookie_files();
     if store::settings_snapshot().start_with_windows {
         store::sync_autostart();

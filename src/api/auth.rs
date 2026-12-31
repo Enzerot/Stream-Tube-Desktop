@@ -336,8 +336,10 @@ fn access_token_for(cur: Stored) -> Option<String> {
         st.access_token = tok.to_string();
         st.expires_at = crate::api::json::now() + exp - 60;
         persist(&s);
+        super::history::diagnostics::event("oauth", "refresh", "ok", None);
         return Some(tok.to_string());
     }
+    super::history::diagnostics::event("oauth", "refresh", "failed", None);
     // the grant was revoked from the Google account page
     if status == 400 || status == 401 {
         let mut s = state().lock();

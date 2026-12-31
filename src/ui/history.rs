@@ -70,6 +70,8 @@ fn refresh(cx: &mut App, protected_video: Option<String>, browsing: bool) -> Opt
             Some(revision) => account.sync(protected_video.as_deref(), include_older, revision),
             None => account.page(None),
         };
+        let outcome = if result.is_ok() { "ok" } else { "failed" };
+        crate::api::history::diagnostics::event(account.source(), "sync", outcome, None);
         Arc::new(result.map_err(|error| error.to_string()))
     })
     .boxed()
@@ -95,6 +97,7 @@ fn refresh(cx: &mut App, protected_video: Option<String>, browsing: bool) -> Opt
                     ..Default::default()
                 };
                 if original.fallback().is_some() {
+                    crate::api::history::diagnostics::event("oauth", "fallback", "selected", None);
                     refresh_current(cx, browsing);
                 }
                 return;

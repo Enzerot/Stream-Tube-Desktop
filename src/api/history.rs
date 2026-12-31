@@ -5,6 +5,8 @@ use anyhow::{Result, anyhow};
 use serde_json::{Value, json};
 use std::collections::HashSet;
 
+pub(crate) mod diagnostics;
+
 #[derive(Clone)]
 pub struct Account(Session);
 
@@ -56,6 +58,13 @@ impl HistoryFallback {
 }
 
 impl Account {
+    pub(crate) fn source(&self) -> &'static str {
+        match self.0 {
+            Session::Web(_) => "browser",
+            Session::Tv(_) => "oauth",
+        }
+    }
+
     /// Read from the account used for writes whenever it is connected.
     pub fn current() -> Option<Self> {
         match web::HistorySession::current() {
@@ -152,19 +161,25 @@ impl Account {
             Some(token) => json!({ "continuation": token }),
             None => json!({ "browseId": "FEhistory" }),
         };
-        let response = self.call("browse", body)?;
+        let response = self.call("browse", body).inspect_err(|_| {
+            diagnostics::event(self.source(), "browse", "failed", None);
+        })?;
         anyhow::ensure!(
             self.if_current(|| ()).is_some(),
             "YouTube history account changed"
         );
         if web::logged_out(&response) {
+            diagnostics::event(self.source(), "browse", "logged_out", None);
             if let Session::Web(s) = &self.0 {
                 s.mark_expired();
                 anyhow::bail!("YouTube refused the browser session. Connect it again.");
             }
             anyhow::bail!("YouTube refused the account sign-in.");
         }
-        Ok(parse_page(&response))
+        let page = parse_page(&response);
+        let action = if continuation.is_some() { "next_page" } else { "first_page" };
+        diagnostics::event(self.source(), action, "ok", Some(page.entries.len()));
+        Ok(page)
     }
 
     pub fn sync(

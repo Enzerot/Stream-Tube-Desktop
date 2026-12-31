@@ -288,6 +288,7 @@ fn mark_expired(rejected: &Session) {
         && !crate::incognito::active() && !EXPIRED.swap(true, Ordering::SeqCst)
     {
         eprintln!("streamtube: YouTube refused the browser session");
+        super::history::diagnostics::event("browser", "session", "expired", None);
     }
 }
 
